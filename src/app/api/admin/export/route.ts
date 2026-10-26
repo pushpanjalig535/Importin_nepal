@@ -3,6 +3,9 @@ import { getAuthUser, isStaffUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { generateOrdersWorkbook, OrderExportData } from '@/lib/excel';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 export async function GET(req: NextRequest) {
   try {
     const auth = await getAuthUser(req);
