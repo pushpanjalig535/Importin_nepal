@@ -1,0 +1,340 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id              String            @id @default(uuid())
+  // Stable external Auth subject. Local `id` remains the application's relational key.
+  supabaseAuthUserId String?        @unique
+  email           String?           @unique
+  emailVerifiedAt DateTime?
+  passwordHash    String?
+  fullName        String
+  phone           String            @default("")
+  isPhoneVerified Boolean           @default(false)
+  phoneVerifiedAt DateTime?
+  role            String            @default("CUSTOMER") // SUPER_ADMIN, ADMIN, SUPPORT, CUSTOMER
+  isActive        Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  
+  addresses       Address[]
+  orders          Order[]
+  cartItems       CartItem[]
+  auditLogs       AuditLog[]
+  statusUpdates   OrderStatusHistory[]
+  supportMessages SupportMessage[]
+  announcements   Announcement[]
+}
+
+model Address {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipientName    String
+  phone            String
+  alternatePhone   String?
+  province         String   // Koshi, Madhesh, Bagmati, Gandaki, Lumbini, Karnali, Sudurpashchim
+  district         String   // Kathmandu, Lalitpur, Bhaktapur, Kaski, Morang, Chitwan, etc.
+  municipalityWard String   // e.g. Kathmandu Metropolitan - Ward 4
+  landmark         String?
+  streetAddress    String
+  city             String?
+  postalCode       String?
+  isDefault        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  orders           Order[]
+}
+
+model Platform {
+  id              String      @id @default(uuid())
+  name            String      @unique // Flipkart, Meesho, Myntra, Amazon India, Ajio, Nykaa
+  domain          String      // flipkart.com, meesho.com, myntra.com, amazon.in
+  logoUrl         String?
+  affiliateTag    String?
+  isActive        Boolean     @default(true)
+  displayOrder    Int         @default(0)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  orderItems      OrderItem[]
+}
+
+model ExchangeRate {
+  id           String   @id @default(uuid())
+  currencyFrom String   @default("INR")
+  currencyTo   String   @default("NPR")
+  rate         Float    @default(1.62)
+  isAutomatic  Boolean  @default(false)
+  source       String   @default("MANUAL_ADMIN") // NRB_API, OPEN_EXCHANGE, MANUAL_ADMIN
+  setByUserId  String?
+  notes        String?
+  createdAt    DateTime @default(now())
+}
+
+model PriceRangeSetting {
+  id                   String   @id @default(uuid())
+  minPriceInr          Float
+  maxPriceInr          Float
+  customsDutyPercent   Float    // e.g., 10.0%
+  serviceChargePercent Float    // e.g., 8.0%
+  isActive             Boolean  @default(true)
+  notes                String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model WeightDeliveryRate {
+  id                          String   @id @default(uuid())
+  region                      String   // KATHMANDU_VALLEY, OUTSIDE_VALLEY
+  baseWeightKg                Float    @default(1.0)
+  baseRateNpr                 Float    // 150 NPR Kathmandu, 250 outside
+  additionalPerKgNpr          Float    // 80 NPR Kathmandu, 120 outside
+  internationalFreightPerKgNpr Float   @default(350.0) // INR to Nepal border/hub freight
+  isActive                    Boolean  @default(true)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+}
+
+model BusinessSetting {
+  id                  String   @id @default("global_config")
+  minimumOrderValueInr Float    @default(500.0)
+  minimumOrderValueNpr Float    @default(800.0)
+  advancePaymentType  String   @default("PERCENTAGE") // PERCENTAGE or FIXED
+  advancePaymentValue Float    @default(30.0)        // 30% or 1000 NPR
+  esewaId             String   @default("9801234567")
+  esewaQrImageUrl     String   @default("/uploads/qr/esewa-sample.png")
+  bankName            String   @default("Nabil Bank Ltd.")
+  bankAccountName     String   @default("Import In Nepal Pvt. Ltd.")
+  bankAccountNumber   String   @default("01201017500123")
+  bankBranch          String   @default("Durbar Marg, Kathmandu")
+  paymentInstructions String   @default("Please scan the eSewa QR code or transfer directly to our Nabil Bank account. Submit the transaction reference number and upload the screenshot slip. Our team will verify it within 1 hour.")
+  supportPhone        String   @default("+977-9801234567")
+  supportEmail        String   @default("support@importinnepal.com")
+  supportWhatsapp     String   @default("+9779801234567")
+  updatedAt           DateTime @updatedAt
+}
+
+model RestrictedProductRule {
+  id           String   @id @default(uuid())
+  patternType  String   // KEYWORD, CATEGORY, REGEX
+  patternValue String   // e.g. drone, e-cigarette, gold, medicine
+  action       String   // BLOCK, WARN
+  reason       String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
+
+model Order {
+  id                       String               @id @default(uuid())
+  orderNumber              String               @unique // e.g. ION-2026-00101
+  customerId               String
+  customer                 User                 @relation(fields: [customerId], references: [id])
+  shippingAddressId        String?
+  shippingAddress          Address?             @relation(fields: [shippingAddressId], references: [id])
+  shippingAddressSnapshot  String               // JSON string
+  
+  // Financials in NPR & INR
+  subtotalInr              Float
+  exchangeRateApplied      Float
+  subtotalNpr              Float
+  totalCustomsNpr          Float
+  totalServiceNpr          Float
+  totalWeightKg            Float
+  internationalFreightNpr  Float
+  nepalDeliveryNpr         Float
+  grandTotalNpr            Float
+  advanceRequiredNpr       Float
+  advancePaidNpr           Float                @default(0.0)
+  codRemainingNpr          Float
+  
+  // Lifecycle
+  status                   String               @default("PENDING_PAYMENT_PROOF")
+  paymentStatus            String               @default("UNPAID")
+  source                   String?              @default("WEB") // WEB, EXCEL_IMPORT
+  excelRowNumber           Int?
+  linkingStatus            String?              @default("VERIFIED") // VERIFIED, AMBIGUOUS_REVIEW, UNLINKED
+  linkingReviewNotes       String?
+
+  // Financial Extras & Historical Tracking
+  customerPaidAmountNpr    Float?
+  profitNpr                Float?
+  warehouseReceivedDate    DateTime?
+  nepalDispatchDate        DateTime?
+  deliveredDate            DateTime?
+  
+  // Indian Merchant Tracking
+  indianMerchantOrderId    String?
+  indianMerchantCostInr    Float?
+  
+  // Nepal Local Courier
+  nepalCourierName         String?
+  nepalCourierTrackingCode String?
+  nepalCourierTrackingUrl  String?
+  estimatedDeliveryDate    DateTime?
+  
+  // Notes
+  customerNotes            String?
+  internalAdminNotes       String?
+  cancellationReason       String?
+  refundStatus             String               @default("NONE")
+  refundAmountNpr          Float?
+  refundDetails            String?
+  
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+  
+  items                    OrderItem[]
+  paymentProofs            PaymentProof[]
+  statusHistory            OrderStatusHistory[]
+}
+
+model OrderItem {
+  id                  String    @id @default(uuid())
+  orderId             String
+  order               Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  platformId          String?
+  platform            Platform? @relation(fields: [platformId], references: [id])
+  platformName        String
+  productTitle        String
+  productUrl          String
+  productImageUrl     String?
+  variantNotes        String?
+  unitPriceInr        Float
+  quantity            Int       @default(1)
+  totalPriceInr       Float
+  weightKg            Float     @default(0.5)
+  customsPercent      Float
+  servicePercent      Float
+  itemTotalNpr        Float
+  createdAt           DateTime  @default(now())
+}
+
+model PaymentProof {
+  id                   String    @id @default(uuid())
+  orderId              String
+  order                Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  paymentMethod        String    // ESEWA_QR, BANK_TRANSFER
+  transactionReference String
+  slipImageUrl         String
+  submittedAmountNpr   Float
+  status               String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  verifiedAmountNpr    Float?
+  verifiedByUserId     String?
+  verifiedAt           DateTime?
+  rejectionReason      String?
+  customerRemarks      String?
+  createdAt            DateTime  @default(now())
+}
+
+model OrderStatusHistory {
+  id              String   @id @default(uuid())
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus      String?
+  toStatus        String
+  changedByUserId String?
+  changedByUser   User?    @relation(fields: [changedByUserId], references: [id])
+  customerNote    String?
+  internalNote    String?
+  createdAt       DateTime @default(now())
+}
+
+model SupportChatSession {
+  id         String           @id @default(uuid())
+  userId     String?
+  guestToken String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  messages   SupportMessage[]
+}
+
+model SupportMessage {
+  id                String             @id @default(uuid())
+  sessionId         String
+  session           SupportChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender            String             // USER, BOT, ADMIN_AGENT
+  userId            String?
+  user              User?              @relation(fields: [userId], references: [id])
+  text              String
+  referencedOrderId String?
+  createdAt         DateTime           @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityName String
+  entityId   String?
+  oldValue   String?
+  newValue   String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+}
+
+model AdminNotification {
+  id          String   @id @default(uuid())
+  orderId     String?
+  orderNumber String?
+  type        String   @default("NEW_ORDER") // NEW_ORDER, PAYMENT_SUBMITTED, STATUS_CHANGED
+  title       String
+  message     String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model PhoneOtp {
+  id         String   @id @default(uuid())
+  phone      String   // Normalized E.164 (+97798XXXXXXXX)
+  otpHash    String
+  expiresAt  DateTime
+  attempts   Int      @default(0)
+  isUsed     Boolean  @default(false)
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([phone])
+}
+
+model CartItem {
+  id              String   @id @default(uuid())
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestToken      String?  // For isolated guest sessions
+  platformName    String
+  productTitle    String
+  productUrl      String
+  productImageUrl String?
+  variantNotes    String?
+  unitPriceInr    Float
+  quantity        Int      @default(1)
+  weightKg        Float    @default(0.5)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+  @@index([guestToken])
+}
+
+model Announcement {
+  id          String   @id @default(uuid())
+  title       String
+  content     String
+  isPublished Boolean  @default(true)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  authorId    String?
+  author      User?    @relation(fields: [authorId], references: [id])
+
+  @@index([isPublished, publishedAt])
+}
