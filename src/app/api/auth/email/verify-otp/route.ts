@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { normalizePhoneNumber } from '@/lib/phone';
 import { mergeGuestCartIntoUser } from '@/lib/cart';
 
+export const dynamic = 'force-dynamic';
+
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 

@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 import { signToken } from '@/lib/auth';
 import { mergeGuestCartIntoUser } from '@/lib/cart';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(req: NextRequest) {
   try {
     const { email, password } = await req.json();
