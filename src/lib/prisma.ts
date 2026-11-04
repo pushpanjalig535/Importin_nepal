@@ -11,21 +11,37 @@ function getDatabaseUrl(): string {
     return process.env.DATABASE_URL.trim();
   }
 
-  // Fallback to local SQLite database bundled in repo if DATABASE_URL is not set
+  // Fallback: search well-known paths for the bundled SQLite database.
+  // Order matters: Netlify Lambda runtime paths are tried first, then local dev paths.
   const possiblePaths = [
+    // Netlify Lambda: deployed files land at /var/task
+    '/var/task/prisma/dev.db',
+    // Netlify build intermediate directory
+    '/opt/build/repo/prisma/dev.db',
+    // Standard CWD-relative paths (local dev & some CI)
     path.resolve(process.cwd(), 'prisma', 'dev.db'),
     path.resolve(process.cwd(), 'prisma', 'dev.db.bak'),
+    // __dirname-relative paths (bundled Next.js server output)
     path.resolve(__dirname, '..', '..', 'prisma', 'dev.db'),
+    path.resolve(__dirname, '..', '..', '..', 'prisma', 'dev.db'),
     path.resolve(__dirname, '..', '..', 'prisma', 'dev.db.bak'),
   ];
 
   for (const p of possiblePaths) {
-    if (fs.existsSync(p)) {
-      return `file:${p}`;
+    try {
+      if (fs.existsSync(p)) {
+        console.log(`[prisma] Using database at: ${p}`);
+        return `file:${p}`;
+      }
+    } catch {
+      // existsSync can throw in some restricted environments; continue to next path
     }
   }
 
-  return `file:${possiblePaths[0]}`;
+  // Final fallback – use cwd-relative path and let Prisma surface a clear error
+  const fallback = path.resolve(process.cwd(), 'prisma', 'dev.db');
+  console.warn(`[prisma] Database file not found in any searched path. Falling back to: ${fallback}`);
+  return `file:${fallback}`;
 }
 
 const dbUrl = getDatabaseUrl();
