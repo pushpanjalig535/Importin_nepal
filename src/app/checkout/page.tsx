@@ -452,11 +452,11 @@ export default function CheckoutPage() {
               <div className="space-y-2 py-3 border-y border-slate-100 text-xs text-slate-600">
                 <div className="flex justify-between">
                   <span>Merchant Subtotal (INR):</span>
-                  <span className="font-mono font-semibold text-slate-800">₹{checkoutQuote.totalInr?.toLocaleString()}</span>
+                  <span className="font-mono font-semibold text-slate-800">₹{(checkoutQuote.totalInr ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Pegged Base (NPR):</span>
-                  <span className="font-mono font-semibold text-slate-800">NPR {checkoutQuote.baseNpr?.toLocaleString()}</span>
+                  <span className="font-mono font-semibold text-slate-800">NPR {(checkoutQuote.baseNpr ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Customs & Service Fee:</span>
@@ -473,12 +473,12 @@ export default function CheckoutPage() {
                 <div className="flex justify-between pt-1 border-t border-slate-100 font-black text-slate-900 text-sm">
                   <span>Total Landed NPR:</span>
                   <span className="font-mono text-emerald-700">
-                    NPR {checkoutQuote.grandTotalNpr?.toLocaleString()}
+                    NPR {(checkoutQuote.grandTotalNpr ?? 0).toLocaleString()}
                   </span>
                 </div>
                 <div className="flex justify-between text-[11px] text-blue-700 font-semibold">
                   <span>Advance Due Now (30%):</span>
-                  <span className="font-mono">NPR {checkoutQuote.advanceRequiredNpr?.toLocaleString()}</span>
+                  <span className="font-mono">NPR {(checkoutQuote.advanceRequiredNpr ?? 0).toLocaleString()}</span>
                 </div>
               </div>
             )}

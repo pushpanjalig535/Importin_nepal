@@ -377,19 +377,19 @@ export default function HomePage() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs">
                   <div>
                     <span className="text-slate-500 block">Merchant Price</span>
-                    <strong className="text-sm text-slate-900">₹{scrapedData.priceInr.toLocaleString()} INR</strong>
+                    <strong className="text-sm text-slate-900">₹{(scrapedData.priceInr ?? 0).toLocaleString()} INR</strong>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Pegged Base</span>
-                    <strong className="text-sm text-slate-900">NPR {quote.baseNpr.toLocaleString()}</strong>
+                    <strong className="text-sm text-slate-900">NPR {(quote.baseNpr ?? 0).toLocaleString()}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Customs ({quote.customsDutyPercent}%)</span>
-                    <strong className="text-sm text-slate-900">NPR {quote.customsFeeNpr.toLocaleString()}</strong>
+                    <span className="text-slate-500 block">Customs ({quote.customsDutyPercent ?? 0}%)</span>
+                    <strong className="text-sm text-slate-900">NPR {(quote.customsFeeNpr ?? 0).toLocaleString()}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-500 block">Service Fee ({quote.serviceChargePercent}%)</span>
-                    <strong className="text-sm text-slate-900">NPR {quote.serviceFeeNpr.toLocaleString()}</strong>
+                    <span className="text-slate-500 block">Service Fee ({quote.serviceChargePercent ?? 0}%)</span>
+                    <strong className="text-sm text-slate-900">NPR {(quote.serviceFeeNpr ?? 0).toLocaleString()}</strong>
                   </div>
                   <div>
                     <span className="text-slate-500 block">Delivery Charge</span>
@@ -400,7 +400,7 @@ export default function HomePage() {
                   <div className="bg-emerald-50 p-1.5 rounded-lg border border-emerald-200">
                     <span className="text-emerald-700 font-semibold block">Total Estimated</span>
                     <strong className="text-sm text-emerald-900 font-extrabold">
-                      NPR {quote.grandTotalNpr.toLocaleString()}
+                      NPR {(quote.grandTotalNpr ?? 0).toLocaleString()}
                     </strong>
                   </div>
                 </div>
@@ -424,14 +424,14 @@ export default function HomePage() {
                   <div>
                     <span className="text-xs text-blue-700 font-semibold block">Pay Advance Now (30%)</span>
                     <span className="text-xl font-black text-blue-950">
-                      NPR {quote.advanceRequiredNpr.toLocaleString()}
+                      NPR {(quote.advanceRequiredNpr ?? 0).toLocaleString()}
                     </span>
                     <span className="text-[11px] text-blue-600 block">via eSewa QR or Bank Payment</span>
                   </div>
                   <div className="text-center sm:text-right">
                     <span className="text-xs text-slate-600 font-medium block">Remaining Balance (COD)</span>
                     <span className="text-base font-bold text-slate-800">
-                      NPR {quote.codRemainingNpr.toLocaleString()}
+                      NPR {(quote.codRemainingNpr ?? 0).toLocaleString()}
                     </span>
                     <span className="text-[11px] text-slate-500 block">Pay at delivery in Nepal</span>
                   </div>
@@ -590,24 +590,28 @@ export default function HomePage() {
 
             {/* Live Calculation Output Card */}
             <div className="lg:col-span-6">
-              {calcResult && (
+              {calcLoading ? (
+                <div className="bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 p-8 text-center text-white/70">
+                  <span className="text-sm">Calculating live landed cost...</span>
+                </div>
+              ) : calcResult && calcResult.baseNpr !== undefined ? (
                 <div className="bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 p-5 space-y-4">
                   <div className="flex justify-between items-center pb-3 border-b border-white/10 text-xs">
                     <span className="text-slate-300">Pegged Currency Base:</span>
-                    <strong className="text-white font-mono">₹{calcResult.priceInr} × {calcResult.exchangeRate} = NPR {calcResult.baseNpr.toLocaleString()}</strong>
+                    <strong className="text-white font-mono">₹{calcResult.priceInr ?? 0} × {calcResult.exchangeRate ?? 1.62} = NPR {(calcResult.baseNpr ?? 0).toLocaleString()}</strong>
                   </div>
 
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between text-slate-300">
-                      <span>Customs Duty ({calcResult.customsDutyPercent}% tier):</span>
-                      <span className="text-white font-mono">NPR {calcResult.customsFeeNpr.toLocaleString()}</span>
+                      <span>Customs Duty ({calcResult.customsDutyPercent ?? 0}% tier):</span>
+                      <span className="text-white font-mono">NPR {(calcResult.customsFeeNpr ?? 0).toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between text-slate-300">
-                      <span>Import in Nepal Service Fee ({calcResult.serviceChargePercent}%):</span>
-                      <span className="text-white font-mono">NPR {calcResult.serviceFeeNpr.toLocaleString()}</span>
+                      <span>Import in Nepal Service Fee ({calcResult.serviceChargePercent ?? 0}%):</span>
+                      <span className="text-white font-mono">NPR {(calcResult.serviceFeeNpr ?? 0).toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between text-slate-300">
-                      <span>Delivery Charge ({calcResult.weightKg} kg):</span>
+                      <span>Delivery Charge ({calcResult.weightKg ?? 0} kg):</span>
                       <span className="text-white font-mono">
                         {calcResult.requiresAdminDeliveryConfig
                           ? 'Admin Config Required'
@@ -632,19 +636,19 @@ export default function HomePage() {
                     <div>
                       <span className="text-xs text-amber-300 font-bold block">Estimated Landed NPR</span>
                       <span className="text-2xl font-black text-white">
-                        NPR {calcResult.grandTotalNpr.toLocaleString()}
+                        NPR {(calcResult.grandTotalNpr ?? 0).toLocaleString()}
                       </span>
                     </div>
                     <div className="text-right">
                       <span className="text-[11px] text-emerald-400 font-semibold block">Advance Deposit (30%)</span>
                       <span className="text-lg font-bold text-emerald-300 font-mono">
-                        NPR {calcResult.advanceRequiredNpr.toLocaleString()}
+                        NPR {(calcResult.advanceRequiredNpr ?? 0).toLocaleString()}
                       </span>
-                      <span className="text-[10px] text-slate-300 block">Remaining COD: NPR {calcResult.codRemainingNpr.toLocaleString()}</span>
+                      <span className="text-[10px] text-slate-300 block">Remaining COD: NPR {(calcResult.codRemainingNpr ?? 0).toLocaleString()}</span>
                     </div>
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
         </div>

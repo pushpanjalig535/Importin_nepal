@@ -191,22 +191,22 @@ export default function CartPage() {
               <div className="space-y-2.5 text-xs text-slate-600">
                 <div className="flex justify-between">
                   <span>Merchant Total (INR):</span>
-                  <span className="font-mono font-semibold text-slate-900">₹{quote.totalInr.toLocaleString()}</span>
+                  <span className="font-mono font-semibold text-slate-900">₹{(quote.totalInr ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Pegged Base (NPR @ {quote.exchangeRate}):</span>
-                  <span className="font-mono font-semibold text-slate-900">NPR {quote.baseNpr.toLocaleString()}</span>
+                  <span>Pegged Base (NPR @ {quote.exchangeRate ?? 1.62}):</span>
+                  <span className="font-mono font-semibold text-slate-900">NPR {(quote.baseNpr ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Customs Duty ({quote.customsDutyPercent}% tier):</span>
-                  <span className="font-mono font-semibold text-slate-900">NPR {quote.customsFeeNpr.toLocaleString()}</span>
+                  <span>Customs Duty ({quote.customsDutyPercent ?? 0}% tier):</span>
+                  <span className="font-mono font-semibold text-slate-900">NPR {(quote.customsFeeNpr ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Service Fee ({quote.serviceChargePercent}%):</span>
-                  <span className="font-mono font-semibold text-slate-900">NPR {quote.serviceFeeNpr.toLocaleString()}</span>
+                  <span>Service Fee ({quote.serviceChargePercent ?? 0}%):</span>
+                  <span className="font-mono font-semibold text-slate-900">NPR {(quote.serviceFeeNpr ?? 0).toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Delivery Charge ({quote.weightKg} kg):</span>
+                  <span>Delivery Charge ({quote.weightKg ?? 0} kg):</span>
                   <span className="font-mono font-semibold text-slate-900">
                     NPR {(quote.deliveryChargeNpr ?? quote.nepalDeliveryNpr ?? 0).toLocaleString()}
                   </span>
@@ -217,7 +217,7 @@ export default function CartPage() {
                 <div className="flex justify-between items-center text-sm font-bold text-slate-900">
                   <span>Grand Total (Estimated Landed):</span>
                   <span className="text-xl font-black text-slate-950 font-mono">
-                    NPR {quote.grandTotalNpr ? quote.grandTotalNpr.toLocaleString() : '—'}
+                    NPR {quote.grandTotalNpr ? (quote.grandTotalNpr).toLocaleString() : '—'}
                   </span>
                 </div>
               </div>
@@ -228,13 +228,13 @@ export default function CartPage() {
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-blue-900">Advance Due Now (30%):</span>
                     <span className="font-black text-base text-blue-950 font-mono">
-                      NPR {quote.advanceRequiredNpr.toLocaleString()}
+                      NPR {(quote.advanceRequiredNpr ?? 0).toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-xs text-slate-600">
                     <span>Remaining Balance (COD):</span>
                     <span className="font-bold text-slate-900 font-mono">
-                      NPR {quote.codRemainingNpr.toLocaleString()}
+                      NPR {(quote.codRemainingNpr ?? 0).toLocaleString()}
                     </span>
                   </div>
                   <p className="text-[11px] text-blue-700 pt-1">
@@ -268,7 +268,7 @@ export default function CartPage() {
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
                   <span>
-                    Minimum order total is NPR {quote.minimumOrderValueNpr.toLocaleString()}. Add more items to proceed.
+                    Minimum order total is NPR {(quote.minimumOrderValueNpr ?? 0).toLocaleString()}. Add more items to proceed.
                   </span>
                 </div>
               )}
