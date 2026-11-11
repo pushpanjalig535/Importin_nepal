@@ -39,6 +39,8 @@ before(() => {
     if (request === '@/lib/prisma') return { prisma };
     if (request === '@/lib/pricing') return { calculateLiveQuote: async () => ({}) };
     if (request === '@/lib/phone') return { normalizePhoneNumber: () => ({ isValid: false }) };
+    if (request === '@/lib/google-sheets') return { syncPaymentToSheet: async () => true, updateOrderInSheet: async () => true, syncOrderToSheet: async () => true, syncCustomerToSheet: async () => true };
+    if (request === '@/lib/whatsapp') return { buildWhatsAppChatUrl: () => 'https://wa.me/test' };
     return originalLoad.call(this, request, parent, isMain);
   };
   require.extensions['.ts'] = function(mod, filename) {

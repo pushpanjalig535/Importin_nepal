@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, isStaffUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { updateOrderInSheet, syncTrackingToSheet } from '@/lib/google-sheets';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,6 +85,27 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         newValue: JSON.stringify(updateData),
       },
     });
+
+    // Synchronize to Google Sheets
+    try {
+      if (status) {
+        await updateOrderInSheet(order.orderNumber, {
+          orderStatus: status,
+          paymentStatus: updateData.paymentStatus,
+          advancePaidNpr: updateData.advancePaidNpr,
+          codRemainingNpr: updateData.codRemainingNpr,
+        });
+
+        await syncTrackingToSheet({
+          trackingId: `TRK-${order.orderNumber}-${Date.now().toString().slice(-4)}`,
+          orderNumber: order.orderNumber,
+          currentStage: status,
+          adminRemarks: customerNote || internalNote || `Status updated to ${status}`,
+        });
+      }
+    } catch (sheetErr) {
+      console.warn('[GoogleSheets] Order status sync error:', sheetErr);
+    }
 
     return NextResponse.json({
       message: 'Order updated successfully',

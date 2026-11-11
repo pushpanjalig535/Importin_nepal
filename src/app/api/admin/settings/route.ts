@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, isAdminUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { syncSettingsToSheet } from '@/lib/google-sheets';
 
 export const dynamic = 'force-dynamic';
 
@@ -182,6 +183,21 @@ export async function PUT(req: NextRequest) {
         newValue: JSON.stringify(body),
       },
     });
+
+    // Synchronize to Google Sheets Settings tab
+    try {
+      await syncSettingsToSheet({
+        Minimum_Order_Value: businessSetting?.minOrderValueInr ?? '1000 INR',
+        INR_to_NPR_Rate: exchangeRate ?? '1.62',
+        Support_Phone: businessSetting?.supportPhone ?? '+977-9820061630',
+        Support_Email: businessSetting?.supportEmail ?? 'support@importinnepal.com',
+        Weight_Limits: '10.0 KG Max Accepted',
+        Payment_Options: 'eSewa QR, Bank Payment, Cash on Delivery',
+        Last_Updated_By: auth.fullName,
+      });
+    } catch (sheetErr) {
+      console.warn('[GoogleSheets] Settings sync error:', sheetErr);
+    }
 
     return NextResponse.json({ message: 'Settings successfully updated' });
   } catch (error: any) {

@@ -20,7 +20,8 @@ import {
   MapPin,
   Maximize2,
   X,
-  Phone
+  Phone,
+  MessageCircle
 } from 'lucide-react';
 
 export default function OrderDetailsPage() {
@@ -184,6 +185,45 @@ export default function OrderDetailsPage() {
           View All Orders <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
+
+      {/* WhatsApp Order Action Banner */}
+      {order.whatsAppUrl && (
+        <div className="p-6 rounded-3xl bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 bg-white/20 rounded-xl">
+                <MessageCircle className="w-5 h-5 text-white" />
+              </span>
+              <h2 className="text-lg font-black tracking-wide">Continue Order on WhatsApp</h2>
+            </div>
+            <p className="text-xs text-emerald-100 max-w-xl leading-relaxed">
+              Send your order details and clickable product links directly to our official support line for instant verification and procurement confirmation.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <a
+              href={order.whatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 md:flex-none px-6 py-3.5 bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg transition flex items-center justify-center gap-2"
+            >
+              <MessageCircle className="w-4 h-4 text-emerald-700" />
+              Continue to WhatsApp
+            </a>
+
+            <button
+              onClick={() => {
+                const timeline = document.getElementById('fulfillment-timeline');
+                if (timeline) timeline.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="px-5 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs uppercase tracking-wider rounded-2xl transition border border-white/20"
+            >
+              View My Order
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Financial Overview Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -468,7 +508,7 @@ export default function OrderDetailsPage() {
       )}
 
       {/* Tracking Timeline & Items Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+      <div id="fulfillment-timeline" className="grid grid-cols-1 md:grid-cols-12 gap-8">
         {/* Fulfillment Timeline */}
         <div className="md:col-span-6 bg-white p-6 rounded-3xl border border-slate-200 space-y-4">
           <h3 className="font-bold text-sm text-slate-900 pb-3 border-b border-slate-100 flex items-center gap-2">
@@ -511,10 +551,22 @@ export default function OrderDetailsPage() {
                   />
                 </div>
                 <div className="flex-1 text-xs space-y-0.5">
-                  <span className="text-[10px] font-bold text-blue-600 uppercase">{item.platformName}</span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-blue-600 uppercase">{item.platformName}</span>
+                    {item.productUrl && (
+                      <a
+                        href={item.productUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] text-blue-600 hover:text-blue-800 flex items-center gap-0.5 font-semibold"
+                      >
+                        Original Link <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    )}
+                  </div>
                   <h4 className="font-semibold text-slate-900 line-clamp-1">{item.productTitle}</h4>
                   <div className="flex justify-between text-slate-500 text-[11px]">
-                    <span>Qty: {item.quantity}</span>
+                    <span>Qty: {item.quantity} {item.weightKg ? `(${item.weightKg} kg)` : ''}</span>
                     <span className="font-mono font-bold text-slate-800">₹{item.totalPriceInr.toLocaleString()} INR</span>
                   </div>
                 </div>

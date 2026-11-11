@@ -40,7 +40,7 @@ import {
 
 export default function AdminPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'VERIFY' | 'ORDERS' | 'CUSTOMERS' | 'ANNOUNCEMENTS' | 'IMPORT' | 'SETTINGS'>('VERIFY');
+  const [activeTab, setActiveTab] = useState<'VERIFY' | 'ORDERS' | 'CUSTOMERS' | 'ANNOUNCEMENTS' | 'SHEETS' | 'IMPORT' | 'SETTINGS'>('VERIFY');
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -65,6 +65,12 @@ export default function AdminPage() {
   const [newExchangeRate, setNewExchangeRate] = useState('');
   const [rateNotes, setRateNotes] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Google Sheets State
+  const [sheetsStatus, setSheetsStatus] = useState<any>(null);
+  const [sheetsLoading, setSheetsLoading] = useState(false);
+  const [sheetsSyncing, setSheetsSyncing] = useState(false);
+  const [sheetsSyncResult, setSheetsSyncResult] = useState<any>(null);
 
   // Order Details & Fulfillment Modal
   const [viewingOrder, setViewingOrder] = useState<any>(null);
@@ -476,6 +482,38 @@ export default function AdminPage() {
     }
   };
 
+  const fetchSheetsStatus = async () => {
+    setSheetsLoading(true);
+    try {
+      const res = await fetch('/api/admin/google-sheets');
+      const data = await res.json();
+      setSheetsStatus(data);
+    } catch {
+      setSheetsStatus({ isConfigured: false, message: 'Failed to fetch status' });
+    } finally {
+      setSheetsLoading(false);
+    }
+  };
+
+  const handleSyncToSheets = async () => {
+    if (!confirm('Are you sure you want to trigger a full database synchronization to Google Sheets? This will append all current customers, orders, and payment records.')) {
+      return;
+    }
+    setSheetsSyncing(true);
+    setSheetsSyncResult(null);
+    try {
+      const res = await fetch('/api/admin/google-sheets', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Sync failed');
+      setSheetsSyncResult({ success: true, message: data.message });
+      fetchSheetsStatus();
+    } catch (err: any) {
+      setSheetsSyncResult({ success: false, error: err.message });
+    } finally {
+      setSheetsSyncing(false);
+    }
+  };
+
   // Handle Excel Upload
   const handleExcelImport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -798,6 +836,21 @@ export default function AdminPage() {
         >
           <Megaphone className="w-4 h-4" />
           <span>Announcements ({announcements.length})</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveTab('SHEETS');
+            fetchSheetsStatus();
+          }}
+          className={`pb-3 px-3 sm:px-4 border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === 'SHEETS'
+              ? 'border-emerald-600 text-emerald-700 font-extrabold'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+          <span>Google Sheets DB</span>
         </button>
 
         <button
@@ -1410,6 +1463,130 @@ export default function AdminPage() {
       )}
 
 
+
+      {/* TAB 4.5: Google Sheets Database Command Center */}
+      {activeTab === 'SHEETS' && (
+        <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <h3 className="font-extrabold text-base sm:text-lg text-slate-900 flex items-center gap-2">
+                <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+                Google Sheets Central Business Database
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Automated bidirectional business storage: Customers, Orders, Individual Order Items, Payments, and Tracking.
+              </p>
+            </div>
+            <button
+              onClick={fetchSheetsStatus}
+              disabled={sheetsLoading}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${sheetsLoading ? 'animate-spin' : ''}`} /> Check Status
+            </button>
+          </div>
+
+          {/* Connection Status Card */}
+          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-700">API Connection Status:</span>
+              <span
+                className={`font-black px-2.5 py-1 rounded-full text-[11px] ${
+                  sheetsStatus?.connectionTest === 'CONNECTED'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : sheetsStatus?.isConfigured
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-rose-100 text-rose-800'
+                }`}
+              >
+                {sheetsStatus?.connectionTest || (sheetsStatus?.isConfigured ? 'READY TO CONNECT' : 'NOT CONFIGURED')}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">Google Sheet ID</span>
+                <span className="font-mono text-slate-800 font-bold">{sheetsStatus?.spreadsheetId || 'Not set'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">Service Account</span>
+                <span className="font-mono text-slate-800 font-bold truncate block">{sheetsStatus?.clientEmail || 'Not set'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">WhatsApp Business No.</span>
+                <span className="font-mono text-slate-800 font-bold">{sheetsStatus?.whatsappNumber || '+977-9820061630'}</span>
+              </div>
+            </div>
+
+            {sheetsStatus?.message && (
+              <p className="text-[11px] text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200">
+                {sheetsStatus.message}
+              </p>
+            )}
+          </div>
+
+          {/* Tabs Specification Guide */}
+          <div className="space-y-3">
+            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Database Tabs & Schema</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <strong className="text-slate-900 block font-bold">1. Customers</strong>
+                <p className="text-[11px] text-slate-500 mt-1">Customer_ID, Full_Name, Email, Phone, Created_Date</p>
+              </div>
+              <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <strong className="text-slate-900 block font-bold">2. Orders</strong>
+                <p className="text-[11px] text-slate-500 mt-1">Order_ID, Customer details, Amounts (INR/NPR), Statuses, WhatsApp_Status</p>
+              </div>
+              <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <strong className="text-slate-900 block font-bold">3. Order_Items</strong>
+                <p className="text-[11px] text-slate-500 mt-1">Individual row per product with complete original Product_URL</p>
+              </div>
+              <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <strong className="text-slate-900 block font-bold">4. Payments</strong>
+                <p className="text-[11px] text-slate-500 mt-1">Payment_ID, Order_ID, UTR, Amount, Verification status</p>
+              </div>
+              <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <strong className="text-slate-900 block font-bold">5. Delivery_Tracking</strong>
+                <p className="text-[11px] text-slate-500 mt-1">Tracking_ID, Order_ID, Current_Stage, Timestamp, Remarks</p>
+              </div>
+              <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <strong className="text-slate-900 block font-bold">6. Settings</strong>
+                <p className="text-[11px] text-slate-500 mt-1">Minimum_Order, Exchange Rate, Support Phone, Weight limits</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Manual Database Sync Trigger */}
+          <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <strong className="text-emerald-900 text-sm block font-extrabold">Full Database Synchronization</strong>
+              <p className="text-xs text-emerald-800 mt-0.5">
+                Backfill all existing customers, historical orders, and payment records into Google Sheets with 1-click.
+              </p>
+            </div>
+            <button
+              onClick={handleSyncToSheets}
+              disabled={sheetsSyncing}
+              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-2 whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${sheetsSyncing ? 'animate-spin' : ''}`} />
+              {sheetsSyncing ? 'Synchronizing...' : 'Sync All Records to Sheets'}
+            </button>
+          </div>
+
+          {sheetsSyncResult && (
+            <div
+              className={`p-4 rounded-xl text-xs font-semibold ${
+                sheetsSyncResult.success
+                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                  : 'bg-rose-100 text-rose-800 border border-rose-300'
+              }`}
+            >
+              {sheetsSyncResult.message || sheetsSyncResult.error}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB 5: System Pricing & Settings Command Center */}
       {activeTab === 'SETTINGS' && settings && (

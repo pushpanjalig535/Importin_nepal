@@ -8,7 +8,7 @@ const nextConfig = {
   // bundle.  Inlining them pushes the bundle over Netlify's upload size limit,
   // which causes the HTTP-500 / "invalid character '<'" upload failure.
   experimental: {
-    serverComponentsExternalPackages: ['@prisma/client', 'prisma', 'exceljs'],
+    serverComponentsExternalPackages: ['@prisma/client', 'prisma', 'exceljs', 'googleapis'],
   },
 
   images: {

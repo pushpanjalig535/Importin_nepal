@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { calculateLiveQuote } from '@/lib/pricing';
 import { notifyAdminNewOrder } from '@/lib/notifications';
 import { parseDeliveryAddress } from '@/lib/order-utils';
+import { syncOrderToSheet, syncCustomerToSheet } from '@/lib/google-sheets';
+import { buildWhatsAppChatUrl } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 
@@ -265,6 +267,94 @@ export async function POST(req: NextRequest) {
       console.warn('[Address] Failed to save address preference:', addrErr);
     }
 
+    // 7. Synchronize Order and individual Order_Items into Google Sheets Database
+    try {
+      await syncOrderToSheet({
+        order: {
+          id: order.id,
+          orderNumber: order.orderNumber,
+          customerId: auth.id,
+          subtotalInr: order.subtotalInr,
+          grandTotalNpr: order.grandTotalNpr,
+          totalWeightKg: order.totalWeightKg,
+          totalServiceNpr: order.totalServiceNpr,
+          nepalDeliveryNpr: order.nepalDeliveryNpr,
+          advanceRequiredNpr: order.advanceRequiredNpr,
+          codRemainingNpr: order.codRemainingNpr,
+          paymentStatus: order.paymentStatus,
+          status: order.status,
+          createdAt: order.createdAt,
+        },
+        customer: {
+          fullName: shippingAddress.recipientName || auth.fullName,
+          phone: shippingAddress.phone || (auth as any).phone || '',
+        },
+        shippingAddress: {
+          recipientName: shippingAddress.recipientName,
+          phone: shippingAddress.phone,
+          streetAddress: shippingAddress.streetAddress,
+          municipalityWard: shippingAddress.municipalityWard,
+          district: shippingAddress.district,
+          province: shippingAddress.province,
+          landmark: shippingAddress.landmark,
+        },
+        items: order.items.map((it: any) => ({
+          id: it.id,
+          productTitle: it.productTitle,
+          productUrl: it.productUrl,
+          platformName: it.platformName,
+          unitPriceInr: it.unitPriceInr,
+          quantity: it.quantity,
+          weightKg: it.weightKg,
+          totalPriceInr: it.totalPriceInr,
+          itemTotalNpr: it.itemTotalNpr,
+        })),
+        paymentMethod: 'eSewa QR / Bank Payment',
+        whatsAppStatus: 'Pending Customer Send',
+      });
+    } catch (sheetErr) {
+      console.warn('[GoogleSheets] Background sync error:', sheetErr);
+    }
+
+    // 8. Generate WhatsApp Click-to-Chat URL
+    const createdDate = new Date(order.createdAt);
+    const dateStr = createdDate.toISOString().split('T')[0];
+    const timeStr = createdDate.toTimeString().split(' ')[0].slice(0, 5);
+
+    const whatsAppUrl = buildWhatsAppChatUrl({
+      orderNumber: order.orderNumber,
+      orderDate: dateStr,
+      orderTime: timeStr,
+      customerName: shippingAddress.recipientName || auth.fullName,
+      customerPhone: shippingAddress.phone,
+      deliveryAddress: {
+        streetAddress: shippingAddress.streetAddress,
+        municipalityWard: shippingAddress.municipalityWard,
+        district: shippingAddress.district,
+        province: shippingAddress.province,
+        landmark: shippingAddress.landmark,
+      },
+      products: order.items.map((it: any) => ({
+        productTitle: it.productTitle,
+        productUrl: it.productUrl,
+        platformName: it.platformName,
+        quantity: it.quantity,
+        unitPriceInr: it.unitPriceInr,
+        totalPriceInr: it.totalPriceInr,
+        weightKg: it.weightKg,
+      })),
+      pricing: {
+        totalProductPriceInr: order.subtotalInr,
+        estimatedTotalNpr: order.grandTotalNpr,
+        serviceChargeNpr: order.totalServiceNpr,
+        deliveryChargeNpr: order.nepalDeliveryNpr,
+        advanceAmountNpr: order.advanceRequiredNpr,
+        remainingAmountNpr: order.codRemainingNpr,
+      },
+      paymentMethod: 'eSewa QR / Bank Payment',
+      paymentStatus: 'Pending Verification',
+    });
+
     return NextResponse.json({
       message: 'Order created successfully',
       orderNumber: order.orderNumber,
@@ -272,6 +362,7 @@ export async function POST(req: NextRequest) {
       grandTotalNpr: order.grandTotalNpr,
       advanceRequiredNpr: order.advanceRequiredNpr,
       codRemainingNpr: order.codRemainingNpr,
+      whatsAppUrl,
     });
   } catch (error: any) {
     return NextResponse.json(

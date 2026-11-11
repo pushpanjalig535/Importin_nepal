@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser, isAdminUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { updateOrderInSheet, syncPaymentToSheet } from '@/lib/google-sheets';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,6 +79,18 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      // Synchronize update to Google Sheets
+      try {
+        await updateOrderInSheet(order.orderNumber, {
+          paymentStatus: newPaymentStatus,
+          orderStatus: 'PAYMENT_VERIFIED',
+          advancePaidNpr: verifiedAmount,
+          codRemainingNpr: newCodRemaining,
+        });
+      } catch (sheetErr) {
+        console.warn('[GoogleSheets] verify-payment sync error:', sheetErr);
+      }
+
       return NextResponse.json({
         message: 'Payment verified successfully. Order transitioned to PAYMENT_VERIFIED.',
       });
@@ -126,6 +139,16 @@ export async function POST(req: NextRequest) {
           newValue: JSON.stringify({ reason }),
         },
       });
+
+      // Synchronize rejection to Google Sheets
+      try {
+        await updateOrderInSheet(order.orderNumber, {
+          paymentStatus: 'UNPAID',
+          orderStatus: 'PENDING_PAYMENT_PROOF',
+        });
+      } catch (sheetErr) {
+        console.warn('[GoogleSheets] verify-payment reject sync error:', sheetErr);
+      }
 
       return NextResponse.json({
         message: 'Payment rejected. Order returned to PENDING_PAYMENT_PROOF.',
