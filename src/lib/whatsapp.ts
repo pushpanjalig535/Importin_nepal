@@ -37,6 +37,7 @@ export interface WhatsAppOrderDetails {
   };
   paymentMethod: string; // e.g. "eSewa QR", "Bank Payment", "COD"
   paymentStatus: string; // e.g. "Pending Verification", "Verified", "COD"
+  transactionReference?: string;
 }
 
 /**
@@ -115,9 +116,13 @@ export function buildWhatsAppOrderMessage(data: WhatsAppOrderDetails): string {
     '',
     `Payment Method: ${data.paymentMethod}`,
     `Payment Status: ${data.paymentStatus}`,
+    data.transactionReference ? `Transaction Ref / UTR: ${data.transactionReference}` : '',
+    '',
+    '📎 PAYMENT RECEIPT PROOF:',
+    'I am attaching my payment slip / receipt screenshot below directly in this chat.',
     '',
     'Please verify my order and confirm the next steps.',
-  ];
+  ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
 
   return lines.join('\n');
 }

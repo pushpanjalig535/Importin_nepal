@@ -45,20 +45,13 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
       const file = formData.get('slip') as File | null;
       if (file && file.size > 0) {
-        // Validate mime type
+        // If file is provided, store as base64 data URI (safe for serverless runtimes)
         const allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-        if (!allowedMime.includes(file.type)) {
-          return NextResponse.json({ error: 'Invalid file format. Please upload JPG, PNG, WebP or PDF.' }, { status: 400 });
+        if (allowedMime.includes(file.type) && file.size <= 5 * 1024 * 1024) {
+          const buffer = Buffer.from(await file.arrayBuffer());
+          const base64 = buffer.toString('base64');
+          slipImageUrl = `data:${file.type || 'image/png'};base64,${base64}`;
         }
-        if (file.size > 5 * 1024 * 1024) {
-          return NextResponse.json({ error: 'File size exceeds 5MB limit.' }, { status: 400 });
-        }
-
-        const buffer = Buffer.from(await file.arrayBuffer());
-        // In serverless environments (AWS Lambda / Netlify), the filesystem outside /tmp is read-only.
-        // We store the image directly as a base64 data URI so it works reliably in production and can be viewed directly in Admin.
-        const base64 = buffer.toString('base64');
-        slipImageUrl = `data:${file.type || 'image/png'};base64,${base64}`;
       }
     } else {
       const json = await req.json();

@@ -392,78 +392,109 @@ export default function OrderDetailsPage() {
             </div>
           </div>
 
-          {/* Payment Proof Upload Form */}
-          <form onSubmit={handleProofSubmit} className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-            <h4 className="font-bold text-sm text-slate-900 pb-2 border-b border-slate-100 flex items-center gap-2">
-              <Upload className="w-4 h-4 text-blue-600" /> Submit Your Payment Proof
-            </h4>
+          {/* Payment Proof Submission / WhatsApp Option */}
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <Upload className="w-4 h-4 text-blue-600" /> Confirm Advance Payment
+              </h4>
+              <span className="text-xs text-slate-400">Step 2 of 2</span>
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-semibold">
-              <div>
-                <label className="block text-slate-700 mb-1">Payment Method Used</label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as any)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs"
-                >
-                  <option value="ESEWA_QR">eSewa QR</option>
-                  <option value="BANK_TRANSFER">Bank Payment</option>
-                </select>
+            {/* Direct WhatsApp Receipt Submission Card */}
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-green-50 border border-emerald-200 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="p-2 bg-emerald-600 text-white rounded-xl flex-shrink-0">
+                  <MessageCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h5 className="font-bold text-xs text-emerald-950 uppercase tracking-wide">
+                    Fastest Option: Submit Receipt Directly on WhatsApp
+                  </h5>
+                  <p className="text-[11px] text-emerald-800 mt-0.5 leading-relaxed">
+                    Tap the button below to send your order summary to our WhatsApp. You can attach your payment slip screenshot directly in the chat for instant human verification!
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-slate-700 mb-1">Transaction Ref / UTR *</label>
+              {order.whatsAppUrl && (
+                <a
+                  href={order.whatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4 text-white" />
+                  Send Order & Attach Receipt on WhatsApp
+                </a>
+              )}
+            </div>
+
+            {/* Optional Website Reference Submission Form */}
+            <form onSubmit={handleProofSubmit} className="pt-2 space-y-4">
+              <div className="flex items-center gap-2">
+                <div className="h-px bg-slate-200 flex-1" />
+                <span className="text-[11px] text-slate-400 font-semibold uppercase">Or Enter Reference Below</span>
+                <div className="h-px bg-slate-200 flex-1" />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-semibold">
+                <div>
+                  <label className="block text-slate-700 mb-1">Payment Method Used</label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value as any)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs"
+                  >
+                    <option value="ESEWA_QR">eSewa QR</option>
+                    <option value="BANK_TRANSFER">Bank Payment</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 mb-1">Transaction Ref / UTR *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. ESW-9812481 / UTR"
+                    value={transactionRef}
+                    onChange={(e) => setTransactionRef(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 mb-1">Amount Paid (NPR)</label>
+                  <input
+                    type="number"
+                    required
+                    value={submittedAmount}
+                    onChange={(e) => setSubmittedAmount(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="text-xs font-semibold">
+                <label className="block text-slate-700 mb-1">Customer Remarks (Optional)</label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. ESW-9812481 / 14-digit UTR"
-                  value={transactionRef}
-                  onChange={(e) => setTransactionRef(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs font-mono"
+                  placeholder="e.g. Paid via Aarav / Phone: 98XXXXXXXX"
+                  value={customerRemarks}
+                  onChange={(e) => setCustomerRemarks(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-800 text-xs"
                 />
               </div>
 
-              <div>
-                <label className="block text-slate-700 mb-1">Amount Paid (NPR)</label>
-                <input
-                  type="number"
-                  required
-                  value={submittedAmount}
-                  onChange={(e) => setSubmittedAmount(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="text-xs font-semibold">
-              <label className="block text-slate-700 mb-1">Upload Receipt Screenshot (PNG, JPG, PDF)</label>
-              <input
-                type="file"
-                accept="image/*,application/pdf"
-                onChange={(e) => setSlipFile(e.target.files ? e.target.files[0] : null)}
-                className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-              />
-            </div>
-
-            <div className="text-xs font-semibold">
-              <label className="block text-slate-700 mb-1">Customer Remarks (Optional)</label>
-              <input
-                type="text"
-                placeholder="e.g. Paid from phone 9841XXXXXX / account Aarav Shrestha"
-                value={customerRemarks}
-                onChange={(e) => setCustomerRemarks(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-800 text-xs"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={uploading}
-              className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
-            >
-              {uploading ? 'Submitting Proof...' : 'Submit Payment Proof for Verification'}
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={uploading}
+                className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
+              >
+                {uploading ? 'Submitting...' : 'Submit Transaction Reference'}
+              </button>
+            </form>
+          </div>
         </div>
       )}
 
