@@ -79,7 +79,27 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { items, shippingAddress, customerNotes, region } = body;
+    const { items, shippingAddress, customerNotes, region, idempotencyKey } = body;
+
+    // Idempotency: if key provided and a recent order exists for this user+key, return it instead of creating a duplicate
+    if (idempotencyKey && typeof idempotencyKey === 'string') {
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+      const existingOrder = await prisma.order.findFirst({
+        where: {
+          customerId: auth.id,
+          idempotencyKey,
+          createdAt: { gte: tenMinutesAgo },
+        },
+        include: { items: true },
+      });
+      if (existingOrder) {
+        return NextResponse.json({
+          orderNumber: existingOrder.orderNumber,
+          orderId: existingOrder.id,
+          message: 'Order already created (idempotent response)',
+        });
+      }
+    }
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: 'Order must contain at least one item' }, { status: 400 });
@@ -184,47 +204,76 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Generate unique order number
-    const count = await prisma.order.count();
-    const orderNumber = `ION-${new Date().getFullYear()}-${String(count + 101).padStart(5, '0')}`;
+    // 2. Generate unique order number (collision-resistant with retry)
+    const generateOrderNumber = () => {
+      const year = new Date().getFullYear();
+      const rand = Math.random().toString(36).substring(2, 7).toUpperCase(); // 5 alphanumeric chars
+      return `ION-${year}-${rand}`;
+    };
 
-    // 3. Save Order & Address
-    const order = await prisma.order.create({
-      data: {
-        orderNumber,
-        customerId: auth.id,
-        shippingAddressSnapshot: JSON.stringify(shippingAddress),
-        subtotalInr,
-        exchangeRateApplied,
-        subtotalNpr: aggregatedQuote.baseNpr,
-        totalCustomsNpr: aggregatedQuote.customsFeeNpr,
-        totalServiceNpr: aggregatedQuote.serviceFeeNpr,
-        totalWeightKg,
-        internationalFreightNpr: aggregatedQuote.internationalFreightNpr,
-        nepalDeliveryNpr: aggregatedQuote.nepalDeliveryNpr,
-        grandTotalNpr,
-        advanceRequiredNpr,
-        advancePaidNpr: 0.0,
-        codRemainingNpr,
-        status: 'PENDING_PAYMENT_PROOF',
-        paymentStatus: 'UNPAID',
-        customerNotes: customerNotes || '',
-        items: {
-          create: processedItems,
-        },
-        statusHistory: {
-          create: [
-            {
-              toStatus: 'PENDING_PAYMENT_PROOF',
-              customerNote: 'Order created. Please submit advance payment proof via eSewa QR or Bank Transfer.',
+    let orderNumber = generateOrderNumber();
+    let attempts = 0;
+    while (attempts < 5) {
+      const existing = await prisma.order.findUnique({ where: { orderNumber }, select: { id: true } });
+      if (!existing) break;
+      orderNumber = generateOrderNumber();
+      attempts++;
+    }
+
+    // 3. Save Order & Address (with P2002 retry in case of race condition)
+    let order: any = null;
+    for (let createAttempt = 0; createAttempt < 5; createAttempt++) {
+      try {
+        order = await prisma.order.create({
+          data: {
+            orderNumber,
+            customerId: auth.id,
+            idempotencyKey: idempotencyKey || null,
+            shippingAddressSnapshot: JSON.stringify(shippingAddress),
+            subtotalInr,
+            exchangeRateApplied,
+            subtotalNpr: aggregatedQuote.baseNpr,
+            totalCustomsNpr: aggregatedQuote.customsFeeNpr,
+            totalServiceNpr: aggregatedQuote.serviceFeeNpr,
+            totalWeightKg,
+            internationalFreightNpr: aggregatedQuote.internationalFreightNpr,
+            nepalDeliveryNpr: aggregatedQuote.nepalDeliveryNpr,
+            grandTotalNpr,
+            advanceRequiredNpr,
+            advancePaidNpr: 0.0,
+            codRemainingNpr,
+            status: 'PENDING_PAYMENT_PROOF',
+            paymentStatus: 'UNPAID',
+            customerNotes: customerNotes || '',
+            items: {
+              create: processedItems,
             },
-          ],
-        },
-      },
-      include: {
-        items: true,
-      },
-    });
+            statusHistory: {
+              create: [
+                {
+                  toStatus: 'PENDING_PAYMENT_PROOF',
+                  customerNote: 'Order created. Please submit advance payment proof via eSewa QR or Bank Transfer.',
+                },
+              ],
+            },
+          },
+          include: {
+            items: true,
+          },
+        });
+        break; // success — exit retry loop
+      } catch (createErr: any) {
+        if (createErr?.code === 'P2002' && createErr?.meta?.target?.includes('orderNumber')) {
+          // Race condition: another concurrent request used this order number — regenerate and retry
+          orderNumber = generateOrderNumber();
+        } else {
+          throw createErr;
+        }
+      }
+    }
+    if (!order) {
+      return NextResponse.json({ error: 'Failed to generate a unique order number. Please try again.' }, { status: 500 });
+    }
 
     // 4. Trigger in-app notification & admin email dispatch (Backend triggered, idempotent)
     await notifyAdminNewOrder({

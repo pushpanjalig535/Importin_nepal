@@ -23,11 +23,14 @@ export default function CheckoutPage() {
   const [authChecking, setAuthChecking] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [loadingOrder, setLoadingOrder] = useState(false);
+  const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [selectedAddressId, setSelectedAddressId] = useState<string>('NEW');
   const [saveAddressPref, setSaveAddressPref] = useState(true);
   const [checkoutQuote, setCheckoutQuote] = useState<any>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
+  // Stable idempotency key for this checkout session — prevents duplicate orders on double-click or network retry
+  const [idempotencyKey] = useState<string>(() => `${Date.now()}-${Math.random().toString(36).substring(2, 10)}`);
 
   const totalWeight = Math.round(items.reduce((sum, item) => sum + (Number(item.weightKg) || 0) * item.quantity, 0) * 100) / 100;
   const totalInr = items.reduce((sum, item) => sum + item.unitPriceInr * item.quantity, 0);
@@ -165,6 +168,9 @@ export default function CheckoutPage() {
     e.preventDefault();
     setError('');
 
+    // Prevent duplicate submissions — once submitted, block re-entry
+    if (loadingOrder || orderSubmitted) return;
+
     if (isOversized) {
       setError('Sorry, we currently accept orders weighing up to 10 kg only.');
       return;
@@ -214,6 +220,7 @@ export default function CheckoutPage() {
           saveAddress: selectedAddressId === 'NEW' && saveAddressPref,
           customerNotes: shipping.customerNotes.trim(),
           region,
+          idempotencyKey,
         }),
       });
 
@@ -222,6 +229,7 @@ export default function CheckoutPage() {
         throw new Error(data.error || 'Failed to place order');
       }
 
+      setOrderSubmitted(true); // lock against any further retries
       await clearCart();
       router.push(`/orders/${data.orderNumber}`);
     } catch (err: any) {
@@ -516,10 +524,10 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={loadingOrder || isOversized || hasMissingWeight || checkoutQuote?.requiresAdminDeliveryConfig}
+              disabled={loadingOrder || orderSubmitted || isOversized || hasMissingWeight || checkoutQuote?.requiresAdminDeliveryConfig}
               className="w-full py-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 transition"
             >
-              {loadingOrder ? 'Creating Order...' : 'Confirm Order & View Payment QR'} <ArrowRight className="w-4 h-4" />
+              {loadingOrder ? 'Creating Order...' : orderSubmitted ? 'Order Placed ✓' : 'Confirm Order & View Payment QR'} <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>

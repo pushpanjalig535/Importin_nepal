@@ -187,6 +187,7 @@ model Order {
   refundStatus             String               @default("NONE")
   refundAmountNpr          Float?
   refundDetails            String?
+  idempotencyKey           String?              // Client-generated key to prevent duplicate order creation
   
   createdAt                DateTime             @default(now())
   updatedAt                DateTime             @updatedAt
