@@ -231,7 +231,12 @@ export default function CheckoutPage() {
 
       setOrderSubmitted(true); // lock against any further retries
       await clearCart();
-      router.push(`/orders/${data.orderNumber}`);
+      // Directly redirect to WhatsApp with pre-filled order details if available
+      if (data.whatsAppUrl) {
+        window.location.href = data.whatsAppUrl;
+      } else {
+        router.push(`/orders/${data.orderNumber}`);
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
