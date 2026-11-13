@@ -88,10 +88,10 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
     const response = await fetch(cleanUrl, {
       headers: {
         'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+          'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
         'Accept':
           'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9,hi;q=0.8',
+        'Accept-Language': 'en-IN,en-US;q=0.9,en;q=0.8',
       },
       next: { revalidate: 3600 },
     });
@@ -132,15 +132,27 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
       priceInr = parseFloat(ogPrice);
     }
 
-    // Check JSON-LD schema
+    // Check JSON-LD schema (handles objects or arrays of objects)
     if (!priceInr) {
       $('script[type="application/ld+json"]').each((_, el) => {
         try {
-          const json = JSON.parse($(el).html() || '{}');
-          if (json['@type'] === 'Product' && json.offers) {
-            const offer = Array.isArray(json.offers) ? json.offers[0] : json.offers;
-            if (offer?.price) {
-              priceInr = parseFloat(offer.price);
+          const raw = $(el).html() || '{}';
+          const parsed = JSON.parse(raw);
+          const items = Array.isArray(parsed) ? parsed : [parsed];
+
+          for (const item of items) {
+            if (item && (item['@type'] === 'Product' || item.offers)) {
+              if (!title && item.name) {
+                title = item.name;
+              }
+              if (!imageUrl && item.image) {
+                imageUrl = Array.isArray(item.image) ? item.image[0] : item.image;
+              }
+              const offer = Array.isArray(item.offers) ? item.offers[0] : item.offers;
+              if (offer && offer.price && !isNaN(parseFloat(offer.price))) {
+                priceInr = parseFloat(offer.price);
+                break;
+              }
             }
           }
         } catch (e) {

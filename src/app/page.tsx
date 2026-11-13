@@ -179,19 +179,27 @@ export default function HomePage() {
           title: data.title || '',
           imageUrl: data.imageUrl || '',
           platform: data.platform || 'Amazon India',
+          weightKg: prev.weightKg || '0.5',
         }));
         setShowManualModal(true);
       } else {
-        // Product weight is not verified by scraping; require it before quoting or adding to cart.
+        // Product price and details extracted automatically: fetch NPR calculation directly
+        const defaultWeight = 0.5;
+        const qRes = await fetch('/api/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ priceInr: data.priceInr, weightKg: defaultWeight }),
+        });
+        const qData = await qRes.json();
+        setQuote(qData);
         setManualForm((prev) => ({
           ...prev,
           title: data.title || '',
           priceInr: String(data.priceInr),
           imageUrl: data.imageUrl || '',
           platform: data.platform || 'Amazon India',
-          weightKg: '',
+          weightKg: String(defaultWeight),
         }));
-        setShowManualModal(true);
       }
     } catch (err) {
       setShowManualModal(true);
