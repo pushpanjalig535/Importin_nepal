@@ -61,10 +61,60 @@ export function extractUrlFromText(text: string): string | null {
   return match ? match[0].replace(/[.,;:!?)]+$/, '') : null;
 }
 
-/** Extract all valid HTTP/HTTPS URLs from arbitrary text */
-export function extractAllUrlsFromText(text: string): string[] {
-  const matches = text.match(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi) || [];
-  return matches.map((u) => u.replace(/[.,;:!?)]+$/, ''));
+/** Extract slug/title, ASIN, and image heuristic from URL when bot blocks page HTML */
+export function extractMetadataFromUrl(url: string, platformName: string): { title: string; imageUrl: string } {
+  let title = '';
+  let imageUrl = '';
+
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname;
+
+    if (platformName.includes('Amazon') || parsed.hostname.includes('amazon.')) {
+      // ASIN pattern
+      const asinMatch = path.match(/(?:dp|gp\/product)\/([A-Z0-9]{10})/i);
+      if (asinMatch) {
+        const asin = asinMatch[1];
+        imageUrl = `https://images-na.ssl-images-amazon.com/images/P/${asin}.01.MAIN._SCRMZZZZZZ_.jpg`;
+      }
+      // Product title from URL slug: /<Product-Name-Slug>/dp/ASIN
+      const slugMatch = path.match(/\/([^\/]+)\/dp\//i);
+      if (slugMatch && !slugMatch[1].startsWith('B0') && !slugMatch[1].startsWith('product')) {
+        title = decodeURIComponent(slugMatch[1]).replace(/[-_+]/g, ' ').trim();
+      }
+    } else if (platformName.includes('Flipkart') || parsed.hostname.includes('flipkart.')) {
+      // Flipkart: /<product-title-slug>/p/itm...
+      const slugMatch = path.match(/\/([^\/]+)\/p\//i);
+      if (slugMatch) {
+        title = decodeURIComponent(slugMatch[1]).replace(/[-_+]/g, ' ').trim();
+      }
+    } else if (platformName.includes('Myntra') || parsed.hostname.includes('myntra.')) {
+      // Myntra: /.../<product-slug>/<id>/buy
+      const slugMatch = path.match(/\/([^\/]+)\/\d+\/buy/i) || path.match(/\/([^\/]+)\/\d+/i);
+      if (slugMatch) {
+        title = decodeURIComponent(slugMatch[1]).replace(/[-_+]/g, ' ').trim();
+      }
+    } else if (platformName.includes('Meesho') || parsed.hostname.includes('meesho.')) {
+      // Meesho: /s/p/<code...> or /<product-title>/p/<code...>
+      const slugMatch = path.match(/\/([^\/]+)\/p\//i);
+      if (slugMatch && slugMatch[1] !== 's') {
+        title = decodeURIComponent(slugMatch[1]).replace(/[-_+]/g, ' ').trim();
+      }
+    }
+
+    // Capitalize words if title extracted from slug
+    if (title) {
+      title = title
+        .split(' ')
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
+    }
+  } catch (e) {
+    // ignore URL parsing failure
+  }
+
+  return { title, imageUrl };
 }
 
 export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProduct> {
@@ -72,14 +122,15 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
   const extracted = extractUrlFromText(rawUrl.trim());
   const cleanUrl = extracted ?? rawUrl.trim();
   const platform = identifyPlatform(cleanUrl);
+  const urlMeta = extractMetadataFromUrl(cleanUrl, platform.name);
 
   const fallbackResult: ScrapedProduct = {
     success: false,
     platform: platform.name,
     url: cleanUrl,
-    title: '',
+    title: urlMeta.title || '',
     priceInr: 0,
-    imageUrl: '',
+    imageUrl: urlMeta.imageUrl || '',
     requiresManualInput: true,
     message: 'We could not automatically retrieve product details from this merchant due to anti-bot protection. Please enter the details manually below.',
   };
@@ -109,7 +160,8 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
       $('meta[name="twitter:title"]').attr('content') ||
       $('#productTitle').text().trim() ||
       $('h1.pdp-title, h1.title, h1').first().text().trim() ||
-      $('title').text().trim();
+      $('title').text().trim() ||
+      urlMeta.title;
 
     // Clean marketplace suffixes
     title = title.replace(/\s*\|\s*(Amazon\.in|Flipkart|Meesho|Myntra|Ajio).*$/i, '').trim();
@@ -120,6 +172,7 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
       $('meta[name="twitter:image"]').attr('content') ||
       $('#landingImage').attr('src') ||
       $('img.image-grid-image').attr('src') ||
+      urlMeta.imageUrl ||
       '';
 
     // 3. Extract Price in INR
