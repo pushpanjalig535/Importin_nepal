@@ -55,8 +55,22 @@ export async function checkRestrictedKeywords(text: string): Promise<{ isRestric
   return { isRestricted: false, action: '', reason: '' };
 }
 
+/** Extract the first valid HTTP/HTTPS URL from arbitrary text */
+export function extractUrlFromText(text: string): string | null {
+  const match = text.match(/https?:\/\/[^\s<>"{}|\\^`[\]]+/i);
+  return match ? match[0].replace(/[.,;:!?)]+$/, '') : null;
+}
+
+/** Extract all valid HTTP/HTTPS URLs from arbitrary text */
+export function extractAllUrlsFromText(text: string): string[] {
+  const matches = text.match(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi) || [];
+  return matches.map((u) => u.replace(/[.,;:!?)]+$/, ''));
+}
+
 export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProduct> {
-  const cleanUrl = rawUrl.trim();
+  // Extract first URL from text in case mixed input arrives
+  const extracted = extractUrlFromText(rawUrl.trim());
+  const cleanUrl = extracted ?? rawUrl.trim();
   const platform = identifyPlatform(cleanUrl);
 
   const fallbackResult: ScrapedProduct = {
@@ -135,11 +149,30 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
       });
     }
 
-    // Check standard Amazon / Flipkart price selectors
+    // Check standard Amazon / Flipkart / Myntra / Meesho price selectors
     if (!priceInr) {
-      const amazonPrice = $('.a-price .a-offscreen').first().text().replace(/[^\d.]/g, '');
-      if (amazonPrice && !isNaN(parseFloat(amazonPrice))) {
-        priceInr = parseFloat(amazonPrice);
+      const selectors = [
+        // Amazon
+        '.a-price .a-offscreen',
+        '#priceblock_ourprice',
+        '#priceblock_dealprice',
+        '#corePrice_feature_div .a-price .a-offscreen',
+        '.a-price-whole',
+        // Flipkart
+        '._30jeq3._16Jk6d',
+        '._30jeq3',
+        // Myntra
+        '.pdp-price strong',
+        '.pdp-mrp strong',
+        // Meesho / generic
+        '[class*="price"]:not([class*="strike"]):not([class*="mrp"])',
+      ];
+      for (const sel of selectors) {
+        const raw = $(sel).first().text().replace(/[^\d.]/g, '');
+        if (raw && !isNaN(parseFloat(raw)) && parseFloat(raw) > 0) {
+          priceInr = parseFloat(raw);
+          break;
+        }
       }
     }
 

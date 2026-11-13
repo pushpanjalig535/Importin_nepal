@@ -141,9 +141,23 @@ export default function HomePage() {
   }, [calcInr, calcWeight, calcRegion]);
 
   // Handle URL Scrape / Import
+  const extractUrlsFromText = (text: string): string[] => {
+    const matches = text.match(/https?:\/\/[^\s<>"{}|\\^`[\]]+/gi) || [];
+    return matches.map((u) => u.replace(/[.,;:!?)]+$/, ''));
+  };
+
   const handleImportLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!importUrl.trim() || loadingScrape) return;
+
+    const urls = extractUrlsFromText(importUrl);
+    if (urls.length === 0) {
+      alert('No valid product URL found in your input. Please paste a product link (e.g., https://amazon.in/dp/...).');
+      return;
+    }
+
+    // Use the first URL found
+    const urlToScrape = urls[0];
 
     setLoadingScrape(true);
     setScrapedData(null);
@@ -153,7 +167,7 @@ export default function HomePage() {
       const res = await fetch('/api/scrape', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: importUrl.trim() }),
+        body: JSON.stringify({ url: urlToScrape }),
       });
       const data: ScrapeResult = await res.json();
       setScrapedData(data);
@@ -276,11 +290,19 @@ export default function HomePage() {
               <div className="relative flex-1 flex items-center">
                 <Search className="w-5 h-5 text-slate-400 absolute left-4" />
                 <input
-                  type="url"
-                  required
+                  type="text"
                   value={importUrl}
                   onChange={(e) => setImportUrl(e.target.value)}
-                  placeholder="Paste product link (e.g., https://amazon.in/dp/... or flipkart.com/...)"
+                  onPaste={(e) => {
+                    // Auto-submit after paste if it contains a URL
+                    setTimeout(() => {
+                      const pasted = e.currentTarget.value;
+                      if (/https?:\/\//i.test(pasted)) {
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }, 50);
+                  }}
+                  placeholder="Paste product link or message with link (e.g., 'Check this: https://amazon.in/dp/...')"
                   className="w-full pl-11 pr-4 py-3.5 bg-white rounded-xl text-slate-900 text-sm font-medium placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
