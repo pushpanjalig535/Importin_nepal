@@ -88,7 +88,9 @@ export function calculateDeliveryFee(
 
   if (admin5to10Rate && admin5to10Rate.baseRateNpr > 0) {
     const extraWeight = Math.max(0, weightKg - 5.0);
-    const fee = Math.round((admin5to10Rate.baseRateNpr + extraWeight * (admin5to10Rate.additionalPerKgNpr || 0)) * 100) / 100;
+    // If rate comes from standard 500 flat tier base, add per kg over 5kg
+    const baseFee = Math.max(500, admin5to10Rate.baseRateNpr);
+    const fee = Math.round((baseFee + extraWeight * (admin5to10Rate.additionalPerKgNpr || 80)) * 100) / 100;
     return { deliveryChargeNpr: fee, isOversized: false, isWeightMissing: false, requiresAdminConfig: false };
   }
 

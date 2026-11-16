@@ -23,17 +23,20 @@ export async function calculateLiveQuote(input: CalculationInput): Promise<Prici
     where: { region, isActive: true },
   });
 
-  const admin5to10Rate = await prisma.weightDeliveryRate.findFirst({
-    where: {
-      isActive: true,
-      OR: [
-        { baseWeightKg: 5 },
-        { region: { contains: '5_10' } },
-        { region: '5_TO_10_KG' },
-        { region: 'TIER_5_TO_10_KG' },
-      ],
-    },
-  });
+  // Check for explicit 5-10kg tier first, otherwise fall back to region's active rate if baseRate > 0
+  const admin5to10Rate =
+    (await prisma.weightDeliveryRate.findFirst({
+      where: {
+        isActive: true,
+        OR: [
+          { baseWeightKg: 5 },
+          { region: { contains: '5_10' } },
+          { region: '5_TO_10_KG' },
+          { region: 'TIER_5_TO_10_KG' },
+        ],
+      },
+    })) ||
+    deliveryRate;
 
   // 4. Fetch global business setting
   let config = await prisma.businessSetting.findUnique({
