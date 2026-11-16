@@ -163,8 +163,12 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
       $('title').text().trim() ||
       urlMeta.title;
 
-    // Clean marketplace suffixes
-    title = title.replace(/\s*\|\s*(Amazon\.in|Flipkart|Meesho|Myntra|Ajio).*$/i, '').trim();
+    // Clean marketplace suffixes and generic title noise
+    title = title
+      .replace(/\s*(?:Price in India\s*-\s*Buy\s*|online at Flipkart\.com).*$/i, '')
+      .replace(/\s*\|\s*(Amazon\.in|Flipkart|Meesho|Myntra|Ajio).*$/i, '')
+      .replace(/\s*:\s*Buy .* online at best price.*$/i, '')
+      .trim();
 
     // 2. Extract Image
     let imageUrl =
@@ -226,6 +230,8 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
         // Flipkart
         '._30jeq3._16Jk6d',
         '._30jeq3',
+        '.Nx9bqj',
+        '.CxhGGd',
         // Myntra
         '.pdp-price strong',
         '.pdp-mrp strong',
@@ -237,6 +243,22 @@ export async function scrapeProductDetails(rawUrl: string): Promise<ScrapedProdu
         if (raw && !isNaN(parseFloat(raw)) && parseFloat(raw) > 0) {
           priceInr = parseFloat(raw);
           break;
+        }
+      }
+    }
+
+    // 4. Meta description extraction (Flipkart SSR includes: "Buy ... for Rs.79999 online.")
+    if (!priceInr) {
+      const metaDesc =
+        $('meta[name="Description"]').attr('content') ||
+        $('meta[name="description"]').attr('content') ||
+        $('meta[property="og:description"]').attr('content') ||
+        '';
+      const descPriceMatch = metaDesc.match(/(?:for\s+Rs\.?|Rs\.?|INR|₹)\s*([0-9,]+)/i);
+      if (descPriceMatch && descPriceMatch[1]) {
+        const cleanPrice = parseFloat(descPriceMatch[1].replace(/,/g, ''));
+        if (!isNaN(cleanPrice) && cleanPrice > 0) {
+          priceInr = cleanPrice;
         }
       }
     }
